@@ -1,0 +1,13 @@
+# Backups
+*backup*
+*.backup*
+
+# Claude local config
+.claude/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Word docs (content covered by prompt_v2.md)
+*.docx

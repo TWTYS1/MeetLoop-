@@ -1,0 +1,1921 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MeetLoop - 视频会议助手</title>
+<style>
+/* ===== Reset & Base ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ===== Theme: Roasted Coffee (default — warm brown, focused & comfortable) ===== */
+:root, [data-theme="coffee"] {
+  --color-bg: #fafbfc;
+  --color-surface: #ffffff;
+  --color-border: #e5e7eb;
+  --color-border-light: #f0f1f3;
+  --color-border-hover: #d1d5db;
+  --color-hover: #f5f7f8;
+  --color-text: #1a1a2e;
+  --color-text-secondary: #6b7280;
+  --color-text-muted: #9ca3af;
+  --color-accent: #b07d52;
+  --color-accent-light: #faf4ef;
+  --color-accent-hover: #9a6540;
+  --color-danger: #ef4444;
+  --color-success: #10b981;
+  --color-info: #3b82f6;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --font-stack: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", "Fira Code", "Consolas", monospace;
+  --sidebar-left-w: 248px;
+  --sidebar-right-w: 312px;
+}
+
+/* ===== Theme: Dark + Slate Blue (ChatGPT-style, blue accent for dark mode) ===== */
+[data-theme="dark"] {
+  --color-bg: #212121;
+  --color-surface: #2d2d2d;
+  --color-border: #3e3e3e;
+  --color-border-light: #353535;
+  --color-border-hover: #525252;
+  --color-hover: #333333;
+  --color-text: #ececec;
+  --color-text-secondary: #b4b4b4;
+  --color-text-muted: #7e7e7e;
+  --color-accent: #7085a8;
+  --color-accent-light: #2a2f3a;
+  --color-accent-hover: #8fa4c4;
+  --color-danger: #f87171;
+  --color-success: #4ade80;
+  --color-info: #60a5fa;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.2);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+html, body {
+  height: 100%;
+  font-family: var(--font-stack);
+  font-size: 14px;
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== App Shell ===== */
+.app { display: flex; height: 100vh; overflow: hidden; }
+
+/* ===== Left Sidebar ===== */
+.sidebar-left {
+  width: var(--sidebar-left-w);
+  min-width: var(--sidebar-left-w);
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border-light);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-left-header {
+  padding: 20px 20px 12px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.sidebar-left-header .logo {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: -0.3px;
+}
+.sidebar-left-header .logo span { color: var(--color-accent); }
+
+.sidebar-left-section {
+  padding: 16px 20px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+}
+
+.project-list { flex: 0 0 auto; max-height: 200px; overflow-y: auto; padding: 0 12px; }
+.project-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  transition: all 120ms ease;
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+}
+.project-item:hover { background: var(--color-hover); color: var(--color-text); border-color: var(--color-border-light); }
+.project-item.active { background: var(--color-accent-light); color: var(--color-text); font-weight: 600; border-color: var(--color-accent); }
+
+.project-item .dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--color-accent);
+  flex-shrink: 0;
+}
+
+.project-item-actions { display: flex; gap: 4px; padding: 0 20px 8px; }
+.btn-add-project {
+  flex: 1;
+  padding: 7px 0;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+.btn-add-project:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+.meeting-list { flex: 1; overflow-y: auto; padding: 0 12px; }
+.meeting-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  border: 1px solid transparent;
+  margin-bottom: 2px;
+  transition: all 120ms ease;
+  position: relative;
+}
+.meeting-item:hover { background: var(--color-hover); border-color: var(--color-border-light); }
+.meeting-item.active { background: var(--color-hover); border-color: var(--color-border); }
+
+.meeting-item-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.meeting-item-meta {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.meeting-status-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  flex-shrink: 0;
+}
+.meeting-status-dot.upcoming { background: var(--color-accent); }
+.meeting-status-dot.in_progress { background: var(--color-info); }
+.meeting-status-dot.completed { background: var(--color-success); }
+
+.type-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+.type-badge.weekly { background: #eff6ff; color: #2563eb; }
+.type-badge.review { background: #fdf4ff; color: #a21caf; }
+.type-badge.decision { background: #fef3c7; color: #b45309; }
+
+.btn-new-meeting {
+  display: block; width: calc(100% - 24px); margin: 8px 12px 16px;
+  padding: 9px 0;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+.btn-new-meeting:hover { background: var(--color-accent); color: #fff; }
+
+/* ===== Center ===== */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+.main-header {
+  padding: 16px 24px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border-light);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.main-header .meeting-title {
+  font-size: 16px;
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.main-header .meeting-link {
+  font-size: 12px;
+  color: var(--color-info);
+  max-width: 280px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+}
+.btn-copy {
+  padding: 5px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  transition: all 120ms ease;
+  white-space: nowrap;
+}
+.btn-copy:hover { border-color: var(--color-text-muted); color: var(--color-text); }
+.btn-copy.copied { border-color: var(--color-success); color: var(--color-success); }
+
+.main-status-bar {
+  padding: 8px 24px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+.btn-status {
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 12px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 120ms ease;
+}
+.btn-status.start { border-color: var(--color-info); color: var(--color-info); }
+.btn-status.start:hover { background: var(--color-info); color: #fff; }
+.btn-status.end { border-color: var(--color-danger); color: var(--color-danger); }
+.btn-status.end:hover { background: var(--color-danger); color: #fff; }
+
+/* Tabs */
+.tab-nav {
+  display: flex;
+  border-bottom: 1px solid var(--color-border-light);
+  background: var(--color-surface);
+  padding: 0 24px;
+}
+.tab-btn {
+  padding: 10px 20px;
+  border: none;
+  background: none;
+  font-size: 13.5px;
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  transition: all 120ms ease;
+  position: relative;
+  bottom: -1px;
+}
+.tab-btn:hover { color: var(--color-text); }
+.tab-btn.active { color: var(--color-text); border-bottom-color: var(--color-accent); font-weight: 600; }
+.tab-btn.disabled { color: var(--color-text-muted); cursor: not-allowed; pointer-events: none; opacity: 0.5; }
+
+.tab-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  display: none;
+}
+.tab-body.active { display: block; }
+
+/* Cards */
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  margin-bottom: 16px;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.card:hover { border-color: var(--color-border); }
+.card-header {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-subtitle { font-size: 12px; color: var(--color-text-muted); font-weight: 400; margin-top: 1px; }
+
+.card-carry-forward { background: var(--color-accent-light); border-color: var(--color-accent); }
+.carry-forward-header { color: var(--color-accent-hover); }
+
+/* Theme Toggle */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  transition: all 120ms ease;
+  white-space: nowrap;
+}
+.theme-toggle:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.theme-toggle .theme-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--color-accent);
+  flex-shrink: 0;
+}
+
+/* Form elements */
+.form-group { margin-bottom: 14px; }
+.form-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-bottom: 5px;
+}
+.form-input, .form-select, .form-textarea {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-stack);
+  font-size: 13.5px;
+  transition: border-color 120ms ease;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--color-accent); }
+.form-textarea { resize: vertical; min-height: 80px; }
+.form-select { cursor: pointer; }
+
+/* Buttons */
+.btn {
+  padding: 8px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--color-text);
+  transition: all 120ms ease;
+  font-family: var(--font-stack);
+}
+.btn:hover { border-color: var(--color-text-muted); }
+.btn-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+  font-weight: 600;
+}
+.btn-primary:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
+.btn-danger { color: var(--color-danger); border-color: var(--color-danger); }
+.btn-danger:hover { background: var(--color-danger); color: #fff; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+
+/* Agenda content */
+.agenda-content {
+  font-size: 13.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  background: var(--color-hover);
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-light);
+}
+
+/* ===== Right Sidebar ===== */
+.sidebar-right {
+  width: var(--sidebar-right-w);
+  min-width: var(--sidebar-right-w);
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border-light);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-right-header {
+  padding: 20px;
+  border-bottom: 1px solid var(--color-border-light);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.asset-section {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 16px;
+}
+
+.asset-group { margin-bottom: 20px; }
+.asset-group-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+  padding: 12px 4px 8px;
+  border-bottom: 1px solid var(--color-border-light);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.asset-count {
+  font-size: 10.5px;
+  background: var(--color-border-light);
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--color-text-muted);
+}
+
+.asset-item {
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  transition: all 120ms ease;
+  cursor: default;
+}
+.asset-item:hover { border-color: var(--color-border-light); background: var(--color-hover); }
+
+.asset-item .asset-meta {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.severity-tag {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+.severity-tag.high { background: #fef2f2; color: #dc2626; }
+.severity-tag.medium { background: #fefce8; color: #ca8a04; }
+.severity-tag.low { background: #f0fdf4; color: #16a34a; }
+
+.status-tag {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+.status-tag.todo { background: #fefce8; color: #b45309; }
+.status-tag.done { background: #f0fdf4; color: #16a34a; }
+.status-tag.blocked { background: #fef2f2; color: #dc2626; }
+
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+/* ===== Modal ===== */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.3);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+
+.modal {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  width: 480px;
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 28px;
+  border: 1px solid var(--color-border-light);
+}
+.modal-title { font-size: 16px; font-weight: 600; margin-bottom: 20px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 24px;
+  background: var(--color-text);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 13px;
+  z-index: 200;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.toast.show { opacity: 1; }
+
+/* ===== Responsive ===== */
+@media (max-width: 1024px) {
+  :root { --sidebar-right-w: 280px; --sidebar-left-w: 220px; }
+  .main-header { padding: 12px 16px; }
+  .main-header .meeting-title { font-size: 14px; }
+  .tab-body { padding: 16px; }
+  .sidebar-right-header { padding: 16px; }
+}
+
+@media (max-width: 768px) {
+  .app { flex-direction: column; }
+  .sidebar-left, .sidebar-right, .main { width: 100%; min-width: 100%; max-height: none; }
+  .sidebar-left { max-height: 40vh; border-right: none; border-bottom: 1px solid var(--color-border-light); }
+  .sidebar-right { max-height: 40vh; border-left: none; border-top: 1px solid var(--color-border-light); }
+  .tab-nav { padding: 0 12px; overflow-x: auto; }
+  .tab-btn { padding: 10px 14px; font-size: 12px; white-space: nowrap; }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #ddd; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #ccc; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ====== Left Sidebar ====== -->
+  <aside class="sidebar-left" id="sidebarLeft">
+    <div class="sidebar-left-header">
+      <div class="logo">Meet<span>Loop</span></div>
+      <button class="theme-toggle" id="btnThemeToggle" title="切换主题"><span class="theme-dot"></span> <span id="themeLabel">Coffee</span></button>
+    </div>
+    <div class="sidebar-left-section">项目</div>
+    <div class="project-list" id="projectList"></div>
+    <div class="project-item-actions">
+      <button class="btn-add-project" id="btnAddProject">+ 新建项目</button>
+    </div>
+    <div class="sidebar-left-section">会议列表</div>
+    <div class="meeting-list" id="meetingList"></div>
+    <button class="btn-new-meeting" id="btnNewMeeting">+ 新建会议</button>
+  </aside>
+
+  <!-- ====== Center ====== -->
+  <main class="main" id="mainPanel">
+    <div class="main-header" id="mainHeader">
+      <span style="color:var(--color-text-muted);font-size:13px;">请选择或创建一个会议</span>
+    </div>
+    <div class="main-status-bar" id="statusBar" style="display:none;"></div>
+    <div class="tab-nav" id="tabNav" style="display:none;"></div>
+    <div class="tab-body" id="tabPreMeeting"></div>
+    <div class="tab-body" id="tabInMeeting"></div>
+    <div class="tab-body" id="tabPostMeeting"></div>
+    <div class="tab-body" id="tabFollowUp"></div>
+  </main>
+
+  <!-- ====== Right Sidebar ====== -->
+  <aside class="sidebar-right" id="sidebarRight">
+    <div class="sidebar-right-header">项目会议总结</div>
+    <div class="asset-section" id="assetSection">
+      <div class="empty-state" id="assetEmpty">选择项目和会议后，已完成会议的待办、风险、决策和未决问题将出现在这里。</div>
+    </div>
+  </aside>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================================================================
+// DATA LAYER — 数据模型与 localStorage 持久化
+// ===================================================================
+
+const STORAGE_KEY = 'meetingflow_data';
+
+/** @type {{ projects: Project[], meetings: Meeting[] }} */
+let store;
+
+// ---------- Load / Save ----------
+function loadStore() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try { store = JSON.parse(raw); } catch(e) { initStore(); }
+    if (!store.projects || !store.meetings) initStore();
+  } else {
+    initStore();
+  }
+}
+
+function saveStore() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+}
+
+// ---------- ID Generator ----------
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+// ---------- Default Demo Data ----------
+function initStore() {
+  const p1 = uid(); const p2 = uid();
+  // 已完成会议 — 项目一
+  const m1 = uid(); const m2 = uid(); const m3 = uid();
+  // 已完成会议 — 项目二
+  const m4 = uid();
+
+  store = {
+    projects: [
+      { id: p1, name: '智能客服 V3.0', createdAt: '2026-04-01' },
+      { id: p2, name: '商家后台改版', createdAt: '2026-04-15' }
+    ],
+    meetings: [
+      {
+        id: m1, projectId: p1, title: 'V3.0 第三周迭代周会', type: 'project-weekly',
+        meetingLink: 'https://meeting.example.com/abc123',
+        participants: ['张三', '李四', '王五', '赵六'],
+        agenda: '',
+        discussionNotes: '',
+        transcript: '',
+        summary: '',
+        status: 'completed',
+        actionItems: [
+          { id: uid(), task: '完成语音识别模块联调', owner: '张三', dueDate: '2026-05-20', status: 'todo', source: m1, carriedForward: false },
+          { id: uid(), task: '输出 Q2 用户满意度报告', owner: '李四', dueDate: '2026-05-18', status: 'done', source: m1, carriedForward: false },
+          { id: uid(), task: '修复知识库搜索高延迟问题', owner: '王五', dueDate: '2026-05-22', status: 'blocked', source: m1, carriedForward: false },
+        ],
+        risks: [
+          { id: uid(), description: '第三方 NLP 接口稳定性不足，P99 延迟超 2s', severity: 'high', source: m1, resolved: false },
+          { id: uid(), description: '测试环境数据量不足，压测结果可能不准确', severity: 'medium', source: m1, resolved: false },
+        ],
+        decisions: [
+          { id: uid(), content: '采用方案 B（渐进式迁移）替代原计划的全量切换', rationale: '全量切换风险过高，渐进迁移可随时回滚', source: m1 },
+          { id: uid(), content: 'Q3 新增多语言支持（先做英文）', rationale: '海外客户占比已达 15%，英文优先级最高', source: m1 },
+        ],
+        openQuestions: [
+          { id: uid(), question: '知识库冷启动阶段如何保证回答准确率？', source: m1, resolved: false },
+        ],
+        createdAt: '2026-05-05'
+      },
+      {
+        id: m2, projectId: p1, title: '意图识别模型需求评审', type: 'requirement-review',
+        meetingLink: 'https://meeting.example.com/def456',
+        participants: ['张三', '李四', '钱七'],
+        agenda: '',
+        discussionNotes: '',
+        transcript: '',
+        summary: '',
+        status: 'completed',
+        actionItems: [
+          { id: uid(), task: '整理意图分类标签体系 v2', owner: '钱七', dueDate: '2026-05-16', status: 'todo', source: m2, carriedForward: false },
+        ],
+        risks: [
+          { id: uid(), description: '新标签体系可能与现有数据标注不兼容', severity: 'medium', source: m2, resolved: false },
+        ],
+        decisions: [
+          { id: uid(), content: '意图分类从 32 类扩展至 48 类，增加多轮对话意图', rationale: '当前 32 类无法覆盖 20% 的用户问法', source: m2 },
+        ],
+        openQuestions: [
+          { id: uid(), question: '多轮对话意图的标注标准尚未明确', source: m2, resolved: false },
+        ],
+        createdAt: '2026-05-08'
+      },
+      {
+        id: m3, projectId: p1, title: '技术架构升级决策会', type: 'decision',
+        meetingLink: 'https://meeting.example.com/ghi789',
+        participants: ['张三', '王五', '赵六'],
+        agenda: '',
+        discussionNotes: '',
+        transcript: '',
+        summary: '',
+        status: 'upcoming',
+        actionItems: [],
+        risks: [],
+        decisions: [],
+        openQuestions: [],
+        createdAt: '2026-05-14'
+      },
+      {
+        id: m4, projectId: p2, title: '商家后台首页改版需求评审', type: 'requirement-review',
+        meetingLink: 'https://meeting.example.com/jkl012',
+        participants: ['李四', '赵六', '孙八'],
+        agenda: '',
+        discussionNotes: '',
+        transcript: '',
+        summary: '',
+        status: 'completed',
+        actionItems: [
+          { id: uid(), task: '输出新版信息架构图', owner: '孙八', dueDate: '2026-05-19', status: 'todo', source: m4, carriedForward: false },
+        ],
+        risks: [
+          { id: uid(), description: '改版期间可能影响商家日常运营效率', severity: 'low', source: m4, resolved: false },
+        ],
+        decisions: [
+          { id: uid(), content: '首页采用卡片式布局替代列表式', rationale: '卡片式在 AB 测试中点击率提升 18%', source: m4 },
+        ],
+        openQuestions: [
+          { id: uid(), question: '移动端卡片布局是否需要单独适配？', source: m4, resolved: false },
+        ],
+        createdAt: '2026-05-10'
+      }
+    ]
+  };
+
+  // Generate initial agenda for upcoming meetings
+  store.meetings.forEach(m => {
+    if (!m.agenda) m.agenda = generateAgenda(m);
+  });
+  saveStore();
+}
+
+// ===================================================================
+// AI SIMULATION LAYER — 规则模拟 + 可替换接口
+// 当前用模板/关键词/示例数据模拟 AI 输出，后续替换为真实 LLM API。
+// 接口签名：
+//   generateAgenda(meeting) → string
+//   generateMinutes(transcript, meeting) → string
+//   extractActionItems(summary, meeting) → ActionItem[]
+//   extractRisks(summary, meeting) → Risk[]
+//   extractDecisions(summary, meeting) → Decision[]
+//   extractOpenQuestions(summary, meeting) → OpenQuestion[]
+// ===================================================================
+
+const AGENDA_TEMPLATES = {
+  'project-weekly': (m) => {
+    const names = m.participants.join('、');
+    return `【项目周会 — ${m.title}】
+日期：${new Date().toLocaleDateString('zh-CN')}
+参会人：${names}
+
+一、上周进展回顾
+  • [ ] 各成员汇报上周关键产出（请提前更新项目看板）
+  • [ ] 回顾上周待办完成情况
+  • [ ] 关键指标/数据同步
+
+二、本周目标与计划
+  • [ ] 明确本周 Sprint 目标
+  • [ ] 各成员认领本周任务
+  • [ ] 确认关键里程碑
+
+三、当前阻塞项
+  • [ ] 列出当前 Block 住的问题
+  • [ ] 确定阻塞解除方案和负责人
+
+四、风险识别
+  • [ ] 识别本周新增风险
+  • [ ] 更新已有风险状态
+
+五、下周待办预分配
+  • [ ] 预判下周重点工作
+  • [ ] 资源与排期确认`;
+  },
+
+  'requirement-review': (m) => {
+    const names = m.participants.join('、');
+    return `【需求评审 — ${m.title}】
+日期：${new Date().toLocaleDateString('zh-CN')}
+参会人：${names}
+
+一、用户问题与场景
+  • [ ] 明确本次需求要解决的用户痛点
+  • [ ] 用户场景走查（正常流程 + 边界情况）
+  • [ ] 数据支撑：用户反馈量 / 投诉量 / 流失率
+
+二、需求范围界定
+  • [ ] MVP 范围确认（本次必做 vs 后续迭代）
+  • [ ] 功能清单逐项过审
+  • [ ] 与技术可行性交叉验证
+
+三、争议点讨论
+  • [ ] 列出分歧较大的功能点
+  • [ ] 各方陈述理由，记录决策依据
+  • [ ] PM 给出倾向性建议
+
+四、评审结论
+  • [ ] 通过 / 有条件通过 / 驳回修改
+  • [ ] 修改项与修改期限
+
+五、待确认问题
+  • [ ] 需要会后跟进的 Open Items
+  • [ ] 责任人 + 确认截止时间`;
+  },
+
+  'decision': (m) => {
+    const names = m.participants.join('、');
+    return `【决策会 — ${m.title}】
+日期：${new Date().toLocaleDateString('zh-CN')}
+参会人：${names}
+
+一、候选方案对比
+  • [ ] 方案 A：________________（优势/劣势/成本）
+  • [ ] 方案 B：________________（优势/劣势/成本）
+  • [ ] 方案 C：________________（如有）
+
+二、判断依据与数据
+  • [ ] 关键数据指标对比
+  • [ ] 技术可行性评估
+  • [ ] 资源与时间成本分析
+  • [ ] 风险与收益权衡
+
+三、最终决策
+  • [ ] 结论：________________
+  • [ ] 决策人确认
+
+四、影响范围评估
+  • [ ] 涉及团队/系统/模块
+  • [ ] 对现有业务的影响
+  • [ ] 回滚方案（如适用）
+
+五、后续动作与时间线
+  • [ ] 执行步骤
+  • [ ] 负责人 + 截止时间
+  • [ ] 下次 Review 节点`;
+  }
+};
+
+function generateAgenda(meeting) {
+  const template = AGENDA_TEMPLATES[meeting.type];
+  return template ? template(meeting) : '';
+}
+
+// Mock transcript → structured minutes
+function generateMinutes(transcript, meeting) {
+  if (!transcript || transcript.trim().length < 10) {
+    return '（请粘贴完整的会议转写文本，系统将自动生成结构化纪要。）';
+  }
+  const names = meeting.participants.slice(0, 3).join('、');
+  const date = new Date().toLocaleDateString('zh-CN');
+  return `【会议纪要 — ${meeting.title}】
+日期：${date}
+参会人：${names} 等
+
+核心结论：
+1. 各方就关键议题达成一致，确认推进方案。
+2. 识别到 ${2 + Math.floor(Math.random() * 3)} 项待办事项，已明确责任人与截止时间。
+3. 发现 ${1 + Math.floor(Math.random() * 2)} 项风险，需在下次会议前跟踪闭环。
+
+详细讨论记录详见转写原文。`;
+}
+
+// ===================================================================
+// EXTRACTION FUNCTIONS — 关键词规则匹配
+// 当前使用关键词 + 正则从转写/纪要中提取结构化信息。
+// 匹配不到时 fallback 到通用示例（不会返回空数组）。
+//
+// === 替换为大模型 API 时的 Prompt 模板（以 extractActionItems 为例）===
+//
+// SYSTEM: 你是一个会议纪要结构化提取助手。请从以下会议纪要中提取待办事项。
+// 每个待办包含：task（任务描述）、owner（负责人）、dueDate（截止日期，格式 YYYY-MM-DD）。
+// 如果纪要中没有明确提到，请留空字符串。返回纯 JSON 数组。
+//
+// USER: 会议纪要如下：
+// ---
+// {transcript_or_summary}
+// ---
+// 请提取所有待办事项，返回 JSON 数组格式：
+// [{"task": "...", "owner": "...", "dueDate": "..."}]
+//
+// ===================================================================
+
+function extractActionItems(summary, meeting) {
+  const items = [];
+  const text = summary || '';
+
+  // 匹配模式：某人 + 负责/需要 + 动作 + 时间
+  const patterns = [
+    // "张三负责在5月20日前完成接口联调"
+    /([一-龥]{2,4}?)\s*(?:负责|需要|要|去|来|抓紧|尽快)\s*(?:在(\d{1,2}[月\.\-]\d{1,2}[日]?)前?)?\s*([一-龥a-zA-Z0-9、，,\.\+\-\%\(\)（）]{6,40}?)(?:[。；;，,\.]|$)/g,
+    // "TODO/待办/Action: xxx - 张三"
+    /(?:TODO|待办|Action|ACTION)[：:\s]*([一-龥a-zA-Z0-9、，,\.\+\-\%\(\)（）]{6,40}?)\s*[-—–]\s*([一-龥]{2,4})/gi,
+    // "需要xxx" / "要完成xxx"
+    /(?:需要|必须|要)\s*(?:在(\d{1,2}[月\.\-]\d{1,2}[日]?)前?)?\s*([一-龥a-zA-Z0-9、，,\.\+\-\%\(\)（）]{6,40}?)(?:[。；;，,]|$)/g,
+  ];
+
+  const seen = new Set();
+  for (const pattern of patterns) {
+    let match;
+    pattern.lastIndex = 0;
+    while ((match = pattern.exec(text)) !== null) {
+      let task, owner, dueDate;
+      if (pattern === patterns[0]) {
+        owner = match[1]; dueDate = match[2] || ''; task = match[3];
+      } else if (pattern === patterns[1]) {
+        task = match[1]; owner = match[2]; dueDate = '';
+      } else {
+        dueDate = match[1] || ''; task = match[2];
+        owner = '';
+      }
+      task = (task || '').trim().replace(/^['"''""]|['"''""]$/g, '');
+      if (task.length >= 4 && !seen.has(task)) {
+        seen.add(task);
+        items.push({
+          id: uid(), task, owner: owner || meeting.participants[0] || '待指定',
+          dueDate: normalizeDate(dueDate), status: 'todo',
+          source: meeting.id, carriedForward: false
+        });
+      }
+    }
+  }
+
+  // Fallback: 真没匹配到就返回通用示例
+  if (items.length === 0) {
+    items.push(
+      { id: uid(), task: '完成接口文档更新', owner: meeting.participants[0] || '待指定', dueDate: '2026-05-22', status: 'todo', source: meeting.id, carriedForward: false },
+      { id: uid(), task: '协调第三方联调时间', owner: meeting.participants[1] || '待指定', dueDate: '2026-05-20', status: 'todo', source: meeting.id, carriedForward: false }
+    );
+  }
+  return items;
+}
+
+// === API Prompt 模板（extractRisks）===
+//
+// SYSTEM: 从以下会议纪要中提取风险项。每个风险包含：description（描述）、severity（严重程度：low/medium/high）。
+// 判断标准 — high: 涉及项目阻塞/上线延期/安全事故；medium: 影响进度但可控；low: 轻微关注。
+// 返回纯 JSON 数组。
+//
+// USER: 会议纪要：
+// ---
+// {transcript}
+// ---
+// [{"description": "...", "severity": "low|medium|high"}]
+//
+// ===================================================================
+
+function extractRisks(summary, meeting) {
+  const items = [];
+  const text = summary || '';
+
+  // 关键词触达 + 严重度判断
+  const riskKW = ['风险', '担心', '不稳定', '人手不够', '人手不足', '延期', '延迟', '阻塞',
+    '挂掉', '挂了', '宕机', '瓶颈', '隐患', '加班', '来不及', '赶不上', '资源不足'];
+  const severityHigh = ['严重', '紧急', '阻塞', '挂掉', '挂了', '宕机', '致命'];
+  const severityMedium = ['关注', '可能', '潜在', '担心', '加班', '来不及', '赶不上', '延期', '延迟'];
+
+  // 提取含关键词的句子
+  const sentences = text.split(/[。；;!\n]/);
+  for (const s of sentences) {
+    const hasKW = riskKW.some(kw => s.includes(kw));
+    if (!hasKW || s.trim().length < 6) continue;
+
+    let severity = 'low';
+    if (severityHigh.some(kw => s.includes(kw))) severity = 'high';
+    else if (severityMedium.some(kw => s.includes(kw))) severity = 'medium';
+
+    items.push({ id: uid(), description: s.trim().slice(0, 60), severity, source: meeting.id, resolved: false });
+  }
+
+  // Fallback
+  if (items.length === 0) {
+    items.push(
+      { id: uid(), description: '联调环境不稳定，影响测试进度', severity: 'medium', source: meeting.id, resolved: false },
+      { id: uid(), description: '关键路径资源紧张，可能影响交付时间', severity: 'low', source: meeting.id, resolved: false }
+    );
+  }
+  // 最多 5 条
+  return items.slice(0, 5);
+}
+
+// === API Prompt 模板（extractDecisions）===
+//
+// SYSTEM: 从以下会议纪要中提取已做出的决策。每个决策包含：content（决策内容）、rationale（判断依据/理由）。
+// 返回纯 JSON 数组。
+//
+// USER: 会议纪要：
+// ---
+// {transcript}
+// ---
+// [{"content": "...", "rationale": "..."}]
+//
+// ===================================================================
+
+function extractDecisions(summary, meeting) {
+  const items = [];
+  const text = summary || '';
+
+  const patterns = [
+    // "决定/确定/敲定 xxx"
+    /(?:决定|确定|敲定|定了|确认)\s*[:：]?\s*(.{8,50}?)(?:[。；;]|$)/g,
+    // "选择方案X" / "采用xxx"
+    /(?:采用|选择|选定|确认使用)\s*(.{8,50}?)(?:[。；;]|$)/g,
+    // "结论是/结论："
+    /结论\s*[是:：]\s*(.{8,50}?)(?:[。；;]|$)/g,
+    // "一致同意/达成共识"
+    /(?:一致同意|达成共识|全票通过)[：:\s]*(.{8,50}?)(?:[。；;]|$)/g,
+  ];
+
+  const seen = new Set();
+  for (const pattern of patterns) {
+    let match;
+    pattern.lastIndex = 0;
+    while ((match = pattern.exec(text)) !== null) {
+      const content = match[1].trim();
+      if (content.length >= 4 && !seen.has(content)) {
+        seen.add(content);
+        items.push({ id: uid(), content, rationale: '会议讨论达成一致', source: meeting.id });
+      }
+    }
+  }
+
+  // Fallback
+  if (items.length === 0) {
+    items.push(
+      { id: uid(), content: '确认使用当前技术方案继续推进', rationale: '经过讨论各方一致同意', source: meeting.id }
+    );
+  }
+  return items.slice(0, 5);
+}
+
+// === API Prompt 模板（extractOpenQuestions）===
+//
+// SYSTEM: 从以下会议纪要中提取悬而未决的问题。每个问题包含：question（问题描述）。
+// 特征：待确认、需要再讨论、尚未确定、pending、问句形式等。返回纯 JSON 数组。
+//
+// USER: 会议纪要：
+// ---
+// {transcript}
+// ---
+// [{"question": "..."}]
+//
+// ===================================================================
+
+function extractOpenQuestions(summary, meeting) {
+  const items = [];
+  const text = summary || '';
+
+  const patterns = [
+    /(?:待确认|需要再确认|需要确认|需要讨论|需要再讨论|再讨论|未定|尚未确定|pending|待定)[：:\s]*(.{6,50}?)(?:[。；;]|$)/gi,
+    /([一-龥a-zA-Z0-9、，,\.\+\-\%\(\)（）]{6,40}?(?:吗[？?]|呢[？?]|如何[一-龥]{2,6}[？?]|是否[一-龥]{3,10}[？?]))/g,
+  ];
+
+  const seen = new Set();
+  for (const pattern of patterns) {
+    let match;
+    pattern.lastIndex = 0;
+    while ((match = pattern.exec(text)) !== null) {
+      const question = match[1].trim();
+      if (question.length >= 4 && !seen.has(question)) {
+        seen.add(question);
+        items.push({ id: uid(), question, source: meeting.id, resolved: false });
+      }
+    }
+  }
+
+  // Fallback
+  if (items.length === 0) {
+    items.push(
+      { id: uid(), question: '是否需要增加一轮用户验收测试？', source: meeting.id, resolved: false }
+    );
+  }
+  return items.slice(0, 5);
+}
+
+// 日期标准化辅助：把 "5.20" / "5月20日" / "5-20" → "2026-05-20"
+function normalizeDate(str) {
+  if (!str) return '';
+  const m = str.match(/(\d{1,2})\s*[月\.\-\/]\s*(\d{1,2})\s*日?/);
+  if (!m) return '';
+  const month = m[1].padStart(2, '0');
+  const day = m[2].padStart(2, '0');
+  return `2026-${month}-${day}`;
+}
+
+// ===================================================================
+// APP STATE
+// ===================================================================
+let currentProjectId = null;
+let currentMeetingId = null;
+let currentTab = 'pre-meeting';
+
+// ===================================================================
+// DOM REFS
+// ===================================================================
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+
+// ===================================================================
+// RENDER FUNCTIONS
+// ===================================================================
+
+function renderProjectList() {
+  const container = $('#projectList');
+  container.innerHTML = store.projects.map(p => `
+    <div class="project-item${p.id === currentProjectId ? ' active' : ''}" data-project-id="${p.id}">
+      <span class="dot"></span>${escHtml(p.name)}
+    </div>
+  `).join('');
+
+  container.querySelectorAll('.project-item').forEach(el => {
+    el.addEventListener('click', () => selectProject(el.dataset.projectId));
+  });
+}
+
+function renderMeetingList() {
+  const container = $('#meetingList');
+  const meetings = store.meetings
+    .filter(m => m.projectId === currentProjectId)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+  if (meetings.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:20px;">暂无会议</div>';
+    return;
+  }
+
+  container.innerHTML = meetings.map(m => {
+    const typeLabel = { 'project-weekly': '周会', 'requirement-review': '需求评审', 'decision': '决策会' }[m.type];
+    const typeCls = { 'project-weekly': 'weekly', 'requirement-review': 'review', 'decision': 'decision' }[m.type];
+    return `
+      <div class="meeting-item${m.id === currentMeetingId ? ' active' : ''}" data-meeting-id="${m.id}">
+        <div class="meeting-item-title">${escHtml(m.title)}</div>
+        <div class="meeting-item-meta">
+          <span class="meeting-status-dot ${m.status}"></span>
+          <span class="type-badge ${typeCls}">${typeLabel}</span>
+          <span>${statusLabel(m.status)}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('.meeting-item').forEach(el => {
+    el.addEventListener('click', () => selectMeeting(el.dataset.meetingId));
+  });
+}
+
+function renderMainPanel() {
+  const meeting = getCurrentMeeting();
+  if (!meeting) {
+    $('#mainHeader').innerHTML = '<span style="color:var(--color-text-muted);font-size:13px;">请选择或创建一个会议</span>';
+    $('#statusBar').style.display = 'none';
+    $('#tabNav').style.display = 'none';
+    hideAllTabs();
+    return;
+  }
+
+  renderMeetingHeader(meeting);
+  renderStatusBar(meeting);
+  renderTabs(meeting);
+  renderTabContent(meeting);
+}
+
+function renderMeetingHeader(meeting) {
+  const typeLabel = { 'project-weekly': '项目周会', 'requirement-review': '需求评审', 'decision': '决策会' }[meeting.type];
+  const typeCls = { 'project-weekly': 'weekly', 'requirement-review': 'review', 'decision': 'decision' }[meeting.type];
+  const linkHtml = meeting.meetingLink
+    ? `<a class="meeting-link" href="${escHtml(meeting.meetingLink)}" target="_blank" title="${escHtml(meeting.meetingLink)}">${escHtml(meeting.meetingLink)}</a>`
+    : '<span style="font-size:12px;color:var(--color-text-muted)">未设置会议链接</span>';
+
+  $('#mainHeader').innerHTML = `
+    <span class="type-badge ${typeCls}">${typeLabel}</span>
+    <span class="meeting-title">${escHtml(meeting.title)}</span>
+    ${linkHtml}
+    <button class="btn-copy" id="btnCopyLink" ${!meeting.meetingLink ? 'disabled' : ''}>复制会议链接</button>
+    <button class="btn-copy" id="btnCopyAgenda">复制议程</button>
+  `;
+
+  const btnLink = $('#btnCopyLink');
+  const btnAgenda = $('#btnCopyAgenda');
+  if (btnLink) btnLink.addEventListener('click', () => copyToClipboard(meeting.meetingLink, btnLink));
+  if (btnAgenda) btnAgenda.addEventListener('click', () => {
+    copyToClipboard(buildAgendaForCopy(meeting), btnAgenda);
+  });
+}
+
+function renderStatusBar(meeting) {
+  const bar = $('#statusBar');
+  bar.style.display = 'flex';
+  bar.innerHTML = `
+    <span>状态：<strong>${statusLabel(meeting.status)}</strong></span>
+    ${meeting.status === 'upcoming'
+      ? '<button class="btn-status start" id="btnStartMeeting">▶ 开始会议</button>'
+      : ''}
+    ${meeting.status === 'in_progress'
+      ? '<button class="btn-status end" id="btnEndMeeting">⏹ 结束会议</button>'
+      : ''}
+  `;
+
+  const btnStart = $('#btnStartMeeting');
+  const btnEnd = $('#btnEndMeeting');
+  if (btnStart) btnStart.addEventListener('click', () => startMeeting());
+  if (btnEnd) btnEnd.addEventListener('click', () => endMeeting());
+}
+
+function renderTabs(meeting) {
+  const nav = $('#tabNav');
+  nav.style.display = 'flex';
+  const tabs = [
+    { id: 'pre-meeting', label: '会前准备', disabled: false },
+    { id: 'in-meeting', label: '会中记录', disabled: meeting.status === 'upcoming' },
+    { id: 'post-meeting', label: '会后整理', disabled: meeting.status !== 'completed' },
+    { id: 'follow-up', label: '下次跟进', disabled: meeting.status !== 'completed' },
+  ];
+  nav.innerHTML = tabs.map(t => `
+    <button class="tab-btn${t.id === currentTab ? ' active' : ''}${t.disabled ? ' disabled' : ''}" data-tab="${t.id}">${t.label}</button>
+  `).join('');
+
+  nav.querySelectorAll('.tab-btn:not(.disabled)').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+}
+
+function renderTabContent(meeting) {
+  // Tab: 会前准备
+  const agenda = meeting.agenda || generateAgenda(meeting);
+  const carryForwardCard = renderCarryForwardCard(meeting);
+  $('#tabPreMeeting').innerHTML = `
+    ${carryForwardCard}
+    <div class="card">
+      <div class="card-header">📋 会议议程</div>
+      <div class="agenda-content">${escHtml(agenda)}</div>
+      <div style="margin-top:16px;display:flex;gap:10px;">
+        <button class="btn btn-primary" id="btnCopyAgenda2">复制议程到剪贴板</button>
+        ${meeting.status === 'upcoming' ? '<button class="btn" id="btnEditAgenda">编辑议程</button>' : ''}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">📎 准备清单</div>
+      <div style="font-size:13px;line-height:1.8;">
+        ${meeting.type === 'project-weekly' ? `
+          • 更新项目看板/任务状态<br>
+          • 准备上周数据指标<br>
+          • 整理本周阻塞项<br>
+          • 预分配下周工作
+        ` : meeting.type === 'requirement-review' ? `
+          • 准备好 PRD / 需求文档<br>
+          • 整理用户反馈数据<br>
+          • 标注争议点<br>
+          • 准备竞品参考
+        ` : `
+          • 整理候选方案文档<br>
+          • 收集相关数据指标<br>
+          • 准备对比分析<br>
+          • 明确决策标准
+        `}
+      </div>
+    </div>
+  `;
+
+  // Tab: 会中记录
+  $('#tabInMeeting').innerHTML = `
+    <div class="card">
+      <div class="card-header">📝 关键讨论记录</div>
+      <textarea class="form-textarea" id="discussionNotes" placeholder="会议进行中，在此记录关键讨论要点、分歧、临时决定..." style="min-height:200px;">${escHtml(meeting.discussionNotes || '')}</textarea>
+      <div style="margin-top:12px;">
+        <button class="btn btn-primary" id="btnSaveNotes">保存讨论记录</button>
+      </div>
+    </div>
+  `;
+
+  // Tab: 会后整理
+  const transcriptValue = meeting.transcript || '';
+  const summaryContent = meeting.summary || '';
+  $('#tabPostMeeting').innerHTML = `
+    <div class="card">
+      <div class="card-header">📄 粘贴会议转写</div>
+      <textarea class="form-textarea" id="transcriptInput" placeholder="将视频会议自动生成的转写文本或您的会议记录粘贴到此处...">${escHtml(transcriptValue)}</textarea>
+      <div style="margin-top:12px;display:flex;gap:10px;">
+        <button class="btn btn-primary" id="btnSaveTranscript">保存转写</button>
+        <button class="btn btn-primary" id="btnGenerateMinutes">🤖 生成会议纪要</button>
+      </div>
+    </div>
+    ${summaryContent ? `
+    <div class="card">
+      <div class="card-header">📋 会议纪要</div>
+      <div class="agenda-content">${escHtml(summaryContent)}</div>
+    </div>
+    ` : ''}
+  `;
+
+  // Tab: 下次跟进
+  const unresolved = getUnresolvedItems(meeting.projectId, meeting.id);
+  const ai = unresolved.actionItems;
+  const ri = unresolved.risks;
+  const oq = unresolved.openQuestions;
+  const hasItems = ai.length > 0 || ri.length > 0 || oq.length > 0;
+  $('#tabFollowUp').innerHTML = hasItems ? `
+    <div class="card">
+      <div class="card-header">🔁 下次会议跟进事项</div>
+      <div style="font-size:13px;line-height:1.8;">
+        ${ai.length > 0 ? `<strong>待办 (${ai.length}):</strong><br>` + ai.map(a => `• ${escHtml(a.task)} — ${escHtml(a.owner)}（${a.dueDate}）`).join('<br>') + '<br><br>' : ''}
+        ${ri.length > 0 ? `<strong>风险 (${ri.length}):</strong><br>` + ri.map(r => `• ${escHtml(r.description)} [${r.severity}]`).join('<br>') + '<br><br>' : ''}
+        ${oq.length > 0 ? `<strong>未决问题 (${oq.length}):</strong><br>` + oq.map(q => `• ${escHtml(q.question)}`).join('<br>') : ''}
+      </div>
+    </div>
+  ` : `
+    <div class="card">
+      <div class="card-header">🔁 下次跟进</div>
+      <div class="empty-state">该项目下所有待办和问题都已处理完毕 ✨</div>
+    </div>
+  `;
+
+  switchTab(currentTab); // re-render current tab visibility
+
+  // --- Event bindings ---
+  bindTabEvents(meeting);
+}
+
+function bindTabEvents(meeting) {
+  const btnCopyAgenda2 = $('#btnCopyAgenda2');
+  if (btnCopyAgenda2) btnCopyAgenda2.addEventListener('click', () => {
+    copyToClipboard(buildAgendaForCopy(meeting), btnCopyAgenda2);
+  });
+
+  const btnEditAgenda = $('#btnEditAgenda');
+  if (btnEditAgenda) btnEditAgenda.addEventListener('click', () => showEditAgendaModal(meeting));
+
+  const btnSaveNotes = $('#btnSaveNotes');
+  if (btnSaveNotes) btnSaveNotes.addEventListener('click', () => {
+    const notes = $('#discussionNotes')?.value || '';
+    meeting.discussionNotes = notes;
+    saveStore();
+    showToast('讨论记录已保存');
+  });
+
+  const btnSaveTranscript = $('#btnSaveTranscript');
+  if (btnSaveTranscript) btnSaveTranscript.addEventListener('click', () => {
+    const transcript = $('#transcriptInput')?.value || '';
+    meeting.transcript = transcript;
+    saveStore();
+    showToast('转写文本已保存');
+    renderMainPanel(); // re-render to enable generate button
+  });
+
+  const btnGenerateMinutes = $('#btnGenerateMinutes');
+  if (btnGenerateMinutes) btnGenerateMinutes.addEventListener('click', () => {
+    const transcript = $('#transcriptInput')?.value || '';
+    if (!transcript.trim()) {
+      showToast('请先粘贴会议转写或会议记录');
+      return;
+    }
+    doGenerateMinutes(meeting, transcript);
+  });
+}
+
+function switchTab(tabId) {
+  currentTab = tabId;
+  $$('.tab-btn').forEach(btn => btn.classList.remove('active'));
+  const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+  if (activeBtn) activeBtn.classList.add('active');
+
+  ['tabPreMeeting', 'tabInMeeting', 'tabPostMeeting', 'tabFollowUp'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+  const mapping = {
+    'pre-meeting': 'tabPreMeeting',
+    'in-meeting': 'tabInMeeting',
+    'post-meeting': 'tabPostMeeting',
+    'follow-up': 'tabFollowUp',
+  };
+  const el = document.getElementById(mapping[tabId]);
+  if (el) el.classList.add('active');
+}
+
+function hideAllTabs() {
+  ['tabPreMeeting', 'tabInMeeting', 'tabPostMeeting', 'tabFollowUp'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.classList.remove('active'); el.innerHTML = ''; }
+  });
+}
+
+function getCarriedForwardItems(meeting) {
+  return {
+    actionItems: (meeting.actionItems || []).filter(a => a.carriedForward),
+    risks: (meeting.risks || []).filter(r => r.carriedForward),
+    openQuestions: (meeting.openQuestions || []).filter(q => q.carriedForward),
+  };
+}
+
+function severityLabel(severity) {
+  return { high: '高', medium: '中', low: '低' }[severity] || severity || '未定';
+}
+
+function renderCarryForwardCard(meeting) {
+  const carried = getCarriedForwardItems(meeting);
+  const hasItems = carried.actionItems.length > 0 || carried.risks.length > 0 || carried.openQuestions.length > 0;
+  if (!hasItems) return '';
+
+  return `
+    <div class="card card-carry-forward">
+      <div class="card-header carry-forward-header">🔁 上次遗留事项</div>
+      <div style="font-size:13px;line-height:1.8;">
+        ${carried.actionItems.length > 0 ? `<strong>遗留待办 (${carried.actionItems.length})</strong><br>` + carried.actionItems.map(a => `• ${escHtml(a.task)} — ${escHtml(a.owner || '待指定')}${a.dueDate ? `（${escHtml(a.dueDate)}）` : ''}`).join('<br>') + '<br><br>' : ''}
+        ${carried.risks.length > 0 ? `<strong>遗留风险 (${carried.risks.length})</strong><br>` + carried.risks.map(r => `• ${escHtml(r.description)} [${severityLabel(r.severity)}]`).join('<br>') + '<br><br>' : ''}
+        ${carried.openQuestions.length > 0 ? `<strong>遗留问题 (${carried.openQuestions.length})</strong><br>` + carried.openQuestions.map(q => `• ${escHtml(q.question)}`).join('<br>') : ''}
+      </div>
+    </div>
+  `;
+}
+
+function formatCarryForwardForCopy(meeting) {
+  const carried = getCarriedForwardItems(meeting);
+  const blocks = [];
+
+  if (carried.actionItems.length > 0) {
+    blocks.push('遗留待办：\n' + carried.actionItems.map(a => `- ${a.task} — ${a.owner || '待指定'}${a.dueDate ? `（${a.dueDate}）` : ''}`).join('\n'));
+  }
+  if (carried.risks.length > 0) {
+    blocks.push('遗留风险：\n' + carried.risks.map(r => `- ${r.description} [${severityLabel(r.severity)}]`).join('\n'));
+  }
+  if (carried.openQuestions.length > 0) {
+    blocks.push('遗留问题：\n' + carried.openQuestions.map(q => `- ${q.question}`).join('\n'));
+  }
+
+  return blocks.length > 0 ? `【上次遗留事项】\n${blocks.join('\n\n')}` : '';
+}
+
+function buildAgendaForCopy(meeting) {
+  const agenda = meeting.agenda || generateAgenda(meeting);
+  const carryForward = formatCarryForwardForCopy(meeting);
+  return carryForward ? `${carryForward}\n\n【本次会议议程】\n${agenda}` : agenda;
+}
+
+function renderRightSidebar() {
+  const meeting = getCurrentMeeting();
+  if (!currentProjectId) {
+    $('#assetSection').innerHTML = '<div class="empty-state" id="assetEmpty">选择项目后，已完成会议的待办、风险、决策和未决问题将在这里汇总。</div>';
+    return;
+  }
+
+  // Aggregate all completed meetings' items for this project
+  const completedMeetings = store.meetings.filter(m => m.projectId === currentProjectId && m.status === 'completed');
+  const allActionItems = []; const allRisks = []; const allDecisions = []; const allOpenQuestions = [];
+  completedMeetings.forEach(m => {
+    (m.actionItems || []).forEach(a => allActionItems.push({ ...a, _meetingTitle: m.title }));
+    (m.risks || []).forEach(r => allRisks.push({ ...r, _meetingTitle: m.title }));
+    (m.decisions || []).forEach(d => allDecisions.push({ ...d, _meetingTitle: m.title }));
+    (m.openQuestions || []).forEach(q => allOpenQuestions.push({ ...q, _meetingTitle: m.title }));
+  });
+
+  const activeActions = allActionItems.filter(a => a.status !== 'done');
+  const activeRisks = allRisks.filter(r => !r.resolved);
+  const activeQuestions = allOpenQuestions.filter(q => !q.resolved);
+
+  $('#assetSection').innerHTML = `
+    <div class="asset-group">
+      <div class="asset-group-title">📋 未完成待办 <span class="asset-count">${activeActions.length}</span></div>
+      ${activeActions.length === 0 ? '<div class="empty-state" style="padding:12px;font-size:12px;">无未完成待办</div>' :
+        activeActions.map(a => `
+          <div class="asset-item">
+            <div>${escHtml(a.task)}</div>
+            <div class="asset-meta">
+              <span>${escHtml(a.owner)}</span>
+              <span>${a.dueDate}</span>
+              <span class="status-tag ${a.status}">${a.status === 'todo' ? '待办' : a.status === 'blocked' ? '阻塞' : '已完成'}</span>
+              <span style="font-size:10px;color:var(--color-text-muted)">${escHtml(a._meetingTitle)}</span>
+            </div>
+          </div>
+        `).join('')}
+    </div>
+    <div class="asset-group">
+      <div class="asset-group-title">⚠ 风险列表 <span class="asset-count">${activeRisks.length}</span></div>
+      ${activeRisks.length === 0 ? '<div class="empty-state" style="padding:12px;font-size:12px;">无未解决风险</div>' :
+        activeRisks.map(r => `
+          <div class="asset-item">
+            <div>${escHtml(r.description)}</div>
+            <div class="asset-meta">
+              <span class="severity-tag ${r.severity}">${r.severity === 'high' ? '高' : r.severity === 'medium' ? '中' : '低'}</span>
+              <span style="font-size:10px;color:var(--color-text-muted)">${escHtml(r._meetingTitle)}</span>
+            </div>
+          </div>
+        `).join('')}
+    </div>
+    <div class="asset-group">
+      <div class="asset-group-title">📌 决策日志 <span class="asset-count">${allDecisions.length}</span></div>
+      ${allDecisions.length === 0 ? '<div class="empty-state" style="padding:12px;font-size:12px;">暂无决策记录</div>' :
+        allDecisions.map(d => `
+          <div class="asset-item">
+            <div>${escHtml(d.content)}</div>
+            <div class="asset-meta">
+              <span>依据：${escHtml(d.rationale)}</span>
+              <span style="font-size:10px;color:var(--color-text-muted)">${escHtml(d._meetingTitle)}</span>
+            </div>
+          </div>
+        `).join('')}
+    </div>
+    <div class="asset-group">
+      <div class="asset-group-title">❓ 未决问题 <span class="asset-count">${activeQuestions.length}</span></div>
+      ${activeQuestions.length === 0 ? '<div class="empty-state" style="padding:12px;font-size:12px;">无未决问题</div>' :
+        activeQuestions.map(q => `
+          <div class="asset-item">
+            <div>${escHtml(q.question)}</div>
+            <div class="asset-meta">
+              <span style="font-size:10px;color:var(--color-text-muted)">${escHtml(q._meetingTitle)}</span>
+            </div>
+          </div>
+        `).join('')}
+    </div>
+  `;
+}
+
+// ===================================================================
+// ACTIONS
+// ===================================================================
+
+function selectProject(projectId) {
+  currentProjectId = projectId;
+  const meetingsInProject = store.meetings.filter(m => m.projectId === projectId);
+  if (meetingsInProject.length > 0 && !meetingsInProject.find(m => m.id === currentMeetingId)) {
+    currentMeetingId = meetingsInProject[0].id;
+  } else if (meetingsInProject.length === 0) {
+    currentMeetingId = null;
+  }
+  refresh();
+}
+
+function selectMeeting(meetingId) {
+  currentMeetingId = meetingId;
+  const meeting = getCurrentMeeting();
+  if (meeting) {
+    currentProjectId = meeting.projectId;
+    // Auto-switch to appropriate tab
+    if (meeting.status === 'upcoming') switchTab('pre-meeting');
+    else if (meeting.status === 'in_progress') switchTab('in-meeting');
+    else switchTab('post-meeting');
+  }
+  refresh();
+}
+
+function startMeeting() {
+  const meeting = getCurrentMeeting();
+  if (!meeting || meeting.status !== 'upcoming') return;
+  meeting.status = 'in_progress';
+  saveStore();
+  switchTab('in-meeting');
+  refreshAll();
+  showToast('会议已开始');
+}
+
+function endMeeting() {
+  const meeting = getCurrentMeeting();
+  if (!meeting || meeting.status !== 'in_progress') return;
+  meeting.status = 'completed';
+  saveStore();
+  switchTab('post-meeting');
+  refreshAll();
+  showToast('会议已结束，请粘贴转写以生成纪要');
+}
+
+function doGenerateMinutes(meeting, transcript) {
+  const summary = generateMinutes(transcript, meeting);
+  const sourceText = `${transcript || ''}\n${meeting.discussionNotes || ''}`.trim();
+  const carriedActionItems = (meeting.actionItems || []).filter(a => a.carriedForward);
+  const carriedRisks = (meeting.risks || []).filter(r => r.carriedForward);
+  const carriedOpenQuestions = (meeting.openQuestions || []).filter(q => q.carriedForward);
+
+  meeting.transcript = transcript;
+  meeting.summary = summary;
+
+  // Use the user's original transcript and in-meeting notes for extraction.
+  // The generated summary is display-oriented and may omit concrete owners/dates.
+  meeting.actionItems = [...carriedActionItems, ...extractActionItems(sourceText, meeting)];
+  meeting.risks = [...carriedRisks, ...extractRisks(sourceText, meeting)];
+  meeting.decisions = extractDecisions(sourceText, meeting);
+  meeting.openQuestions = [...carriedOpenQuestions, ...extractOpenQuestions(sourceText, meeting)];
+
+  saveStore();
+  refreshAll();
+  showToast('纪要已生成');
+}
+
+function createMeeting(projectId, data) {
+  const meeting = {
+    id: uid(),
+    projectId,
+    title: data.title,
+    type: data.type,
+    meetingLink: data.meetingLink || '',
+    participants: data.participants || [],
+    agenda: '',
+    discussionNotes: '',
+    transcript: '',
+    summary: '',
+    status: 'upcoming',
+    actionItems: [],
+    risks: [],
+    decisions: [],
+    openQuestions: [],
+    createdAt: new Date().toISOString().slice(0, 10)
+  };
+  meeting.agenda = generateAgenda(meeting);
+  store.meetings.push(meeting);
+  currentMeetingId = meeting.id;
+  currentProjectId = projectId;
+  switchTab('pre-meeting');
+  saveStore();
+}
+
+function createProject(name) {
+  const project = { id: uid(), name, createdAt: new Date().toISOString().slice(0, 10) };
+  store.projects.push(project);
+  currentProjectId = project.id;
+  currentMeetingId = null;
+  saveStore();
+}
+
+function getCurrentMeeting() {
+  return store.meetings.find(m => m.id === currentMeetingId) || null;
+}
+
+// Collect unresolved items from all completed meetings in the same project (excluding current)
+function getUnresolvedItems(projectId, excludeMeetingId) {
+  const completedMeetings = store.meetings.filter(m => m.projectId === projectId && m.status === 'completed' && m.id !== excludeMeetingId);
+  return {
+    actionItems: completedMeetings.flatMap(m => (m.actionItems || []).filter(a => a.status !== 'done')),
+    risks: completedMeetings.flatMap(m => (m.risks || []).filter(r => !r.resolved)),
+    openQuestions: completedMeetings.flatMap(m => (m.openQuestions || []).filter(q => !q.resolved)),
+  };
+}
+
+function carryForwardItems(newMeetingId, projectId) {
+  const unresolved = getUnresolvedItems(projectId, newMeetingId);
+  const meeting = store.meetings.find(m => m.id === newMeetingId);
+  if (!meeting) return;
+
+  unresolved.actionItems.forEach(a => {
+    meeting.actionItems.push({ ...a, id: uid(), source: newMeetingId, carriedForward: true, status: 'todo' });
+  });
+  unresolved.risks.forEach(r => {
+    meeting.risks.push({ ...r, id: uid(), source: newMeetingId, carriedForward: true });
+  });
+  unresolved.openQuestions.forEach(q => {
+    meeting.openQuestions.push({ ...q, id: uid(), source: newMeetingId, carriedForward: true });
+  });
+  saveStore();
+}
+
+// ===================================================================
+// MODALS
+// ===================================================================
+
+function showNewMeetingModal() {
+  if (!currentProjectId) { showToast('请先选择或创建一个项目'); return; }
+
+  const unresolved = getUnresolvedItems(currentProjectId, null);
+  const hasUnresolved = unresolved.actionItems.length > 0 || unresolved.risks.length > 0 || unresolved.openQuestions.length > 0;
+
+  let carryForwardHtml = '';
+  if (hasUnresolved) {
+    carryForwardHtml = `
+      <div class="card card-carry-forward">
+        <div class="card-header carry-forward-header">🔁 检测到上次未完成事项</div>
+        <div style="font-size:13px;line-height:1.8;">
+          ${unresolved.actionItems.length > 0 ? `未完成待办 ${unresolved.actionItems.length} 条<br>` : ''}
+          ${unresolved.risks.length > 0 ? `未解决风险 ${unresolved.risks.length} 条<br>` : ''}
+          ${unresolved.openQuestions.length > 0 ? `未决问题 ${unresolved.openQuestions.length} 条<br>` : ''}
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" id="carryForwardCheck" checked> 带入本次会议
+        </label>
+      </div>
+    `;
+  }
+
+  $('#modalContent').innerHTML = `
+    <div class="modal-title">新建会议</div>
+    ${carryForwardHtml}
+    <div class="form-group">
+      <label class="form-label">会议标题</label>
+      <input class="form-input" id="meetingTitle" placeholder="输入会议标题">
+    </div>
+    <div class="form-group">
+      <label class="form-label">会议类型</label>
+      <select class="form-select" id="meetingType">
+        <option value="project-weekly">项目周会</option>
+        <option value="requirement-review">需求评审</option>
+        <option value="decision">决策会</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">参会人（逗号分隔）</label>
+      <input class="form-input" id="meetingParticipants" placeholder="张三, 李四, 王五">
+    </div>
+    <div class="form-group">
+      <label class="form-label">视频会议链接</label>
+      <input class="form-input" id="meetingLink" placeholder="https://meeting.example.com/xxx">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="btnCancelModal">取消</button>
+      <button class="btn btn-primary" id="btnCreateMeeting">创建会议</button>
+    </div>
+  `;
+
+  $('#modalOverlay').classList.add('open');
+
+  $('#btnCancelModal').addEventListener('click', closeModal);
+  $('#btnCreateMeeting').addEventListener('click', () => {
+    const title = $('#meetingTitle')?.value.trim();
+    if (!title) { showToast('请输入会议标题'); return; }
+    createMeeting(currentProjectId, {
+      title,
+      type: $('#meetingType')?.value || 'project-weekly',
+      participants: ($('#meetingParticipants')?.value || '').split(',').map(s => s.trim()).filter(Boolean),
+      meetingLink: $('#meetingLink')?.value.trim() || '',
+    });
+    const carryCheck = $('#carryForwardCheck');
+    if (carryCheck && carryCheck.checked) {
+      carryForwardItems(currentMeetingId, currentProjectId);
+    }
+    closeModal();
+    refreshAll();
+    showToast('会议已创建');
+  });
+}
+
+function showNewProjectModal() {
+  $('#modalContent').innerHTML = `
+    <div class="modal-title">新建项目</div>
+    <div class="form-group">
+      <label class="form-label">项目名称</label>
+      <input class="form-input" id="projectName" placeholder="输入项目名称">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="btnCancelModal">取消</button>
+      <button class="btn btn-primary" id="btnCreateProject">创建项目</button>
+    </div>
+  `;
+  $('#modalOverlay').classList.add('open');
+
+  $('#btnCancelModal').addEventListener('click', closeModal);
+  $('#btnCreateProject').addEventListener('click', () => {
+    const name = $('#projectName')?.value.trim();
+    if (!name) { showToast('请输入项目名称'); return; }
+    createProject(name);
+    closeModal();
+    refreshAll();
+    showToast('项目已创建');
+  });
+}
+
+function showEditAgendaModal(meeting) {
+  $('#modalContent').innerHTML = `
+    <div class="modal-title">编辑议程</div>
+    <div class="form-group">
+      <textarea class="form-textarea" id="agendaEditor" style="min-height:300px;">${escHtml(meeting.agenda || '')}</textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="btnCancelModal">取消</button>
+      <button class="btn btn-primary" id="btnSaveAgenda">保存</button>
+    </div>
+  `;
+  $('#modalOverlay').classList.add('open');
+
+  $('#btnCancelModal').addEventListener('click', closeModal);
+  $('#btnSaveAgenda').addEventListener('click', () => {
+    meeting.agenda = $('#agendaEditor')?.value || '';
+    saveStore();
+    closeModal();
+    refreshAll();
+    showToast('议程已更新');
+  });
+}
+
+function closeModal() {
+  $('#modalOverlay').classList.remove('open');
+}
+
+// ===================================================================
+// UTILITIES
+// ===================================================================
+
+function escHtml(s) {
+  const div = document.createElement('div');
+  div.appendChild(document.createTextNode(s));
+  return div.innerHTML;
+}
+
+function statusLabel(s) {
+  return { upcoming: '待召开', in_progress: '进行中', completed: '已完成' }[s] || s;
+}
+
+function copyToClipboard(text, btnEl) {
+  navigator.clipboard.writeText(text).then(() => {
+    if (btnEl) {
+      const orig = btnEl.textContent;
+      btnEl.classList.add('copied'); btnEl.textContent = '已复制 ✓';
+      setTimeout(() => { btnEl.classList.remove('copied'); btnEl.textContent = orig; }, 2000);
+    }
+    showToast('已复制到剪贴板');
+  }).catch(() => showToast('复制失败'));
+}
+
+function showToast(msg) {
+  const toast = $('#toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+// ===================================================================
+// REFRESH ALL
+// ===================================================================
+
+function refresh() {
+  renderProjectList();
+  renderMeetingList();
+  renderMainPanel();
+  renderRightSidebar();
+}
+
+function refreshAll() {
+  renderProjectList();
+  renderMeetingList();
+  renderMainPanel();
+  renderRightSidebar();
+}
+
+// ===================================================================
+// INIT
+// ===================================================================
+
+// ===================================================================
+// THEME SWITCHING
+// ===================================================================
+const THEME_ORDER = ['coffee', 'dark'];
+const THEME_LABELS = { coffee: 'Coffee', dark: 'Dark' };
+const THEME_STORAGE_KEY = 'meetingflow_theme';
+
+function loadTheme() {
+  const saved = localStorage.getItem(THEME_STORAGE_KEY) || 'coffee';
+  applyTheme(saved);
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const label = $('#themeLabel');
+  const btn = $('#btnThemeToggle');
+  if (label) label.textContent = THEME_LABELS[theme] || theme;
+  if (btn) btn.title = `当前主题：${THEME_LABELS[theme]} — 点击切换`;
+}
+
+function cycleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'sage';
+  const idx = THEME_ORDER.indexOf(current);
+  const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+  localStorage.setItem(THEME_STORAGE_KEY, next);
+  applyTheme(next);
+}
+
+// ===================================================================
+// INIT
+// ===================================================================
+
+function init() {
+  loadTheme();
+  loadStore();
+
+  // Set default selection
+  if (!currentProjectId && store.projects.length > 0) {
+    currentProjectId = store.projects[0].id;
+    const firstMeeting = store.meetings.find(m => m.projectId === currentProjectId);
+    if (firstMeeting) currentMeetingId = firstMeeting.id;
+  }
+
+  refresh();
+
+  // Global event listeners
+  $('#btnNewMeeting').addEventListener('click', showNewMeetingModal);
+  $('#btnAddProject').addEventListener('click', showNewProjectModal);
+  $('#btnThemeToggle').addEventListener('click', cycleTheme);
+  $('#modalOverlay').addEventListener('click', (e) => { if (e.target === $('#modalOverlay')) closeModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+}
+
+init();
+</script>
+</body>
+</html>
