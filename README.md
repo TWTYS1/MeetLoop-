@@ -10,16 +10,12 @@
 
 访问 GitHub Pages 地址即可使用：
 
-```
-https://YOUR_USERNAME.github.io/MeetLoop
-```
-
-> 如何开启：仓库 Settings → Pages → Source: Deploy from a branch → Branch: master, / (root) → Save。等待 1-2 分钟即可生效。
+👉 **https://twtys1.github.io/MeetLoop-/**
 
 ### 方式二：本地打开
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/MeetLoop.git
+git clone https://github.com/TWTYS1/MeetLoop-.git
 cd MeetLoop
 # 直接用浏览器打开 index.html
 ```
@@ -75,5 +71,6 @@ cd MeetLoop
 
 - [产品开发路线图](docs/MeetLoop-产品开发路线图.md) — 定位、竞品分析、路线图、数据结构、验收标准
 - [产品需求文档](docs/prompt_v2.md) — 原始 prompt，含状态机和数据模型
+- [测试用例](docs/测试用例.md) — 34 条验收场景，覆盖加载/议程/状态流转/AI 提取/资产/带入/兼容性
 - [颜色探索记录](docs/design-notes/color-exploration.md)
 - [后续开发方向](docs/design-notes/next-directions.md)
